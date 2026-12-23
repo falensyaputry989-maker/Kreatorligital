@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dashboard Simulasi KreatorLokal</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:0;padding:24px;background:#fcfcfb;color:#1c1c1a;max-width:980px;margin-inline:auto}
+h1{margin:0 0 4px;font-size:24px}h2{font-size:17px;margin:28px 0 8px}.note{color:#62625e;margin:0 0 16px}
+.ctl,.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+label{font-size:13px}input{width:100%}.card{border:1px solid #e4e4e0;border-radius:8px;padding:12px}
+.card b{display:block;font-size:24px}.card span{font-size:13px;color:#62625e}
+.leg span{margin-right:16px;font-size:13px}.leg i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px}
+svg{width:100%;height:auto}text{font-size:12px;fill:#62625e}#tip{font-size:13px;min-height:20px}
+table{border-collapse:collapse;width:100%;font-size:13px}td,th{border-bottom:1px solid #e4e4e0;padding:5px;text-align:right}
+td:first-child,th:first-child{text-align:left}
+</style></head><body>
+<h1>Dashboard Simulasi KreatorLokal</h1>
+<p class="note">Semua angka adalah simulasi dari asumsi yang bisa diubah, bukan data operasional.</p>
+<div class="ctl" id="ctl"></div>
+<h2>Ekonomi per UMKM</h2><div class="kpi" id="kpi"></div>
+<h2>Laba/rugi kumulatif 12 bulan (Rp juta)</h2>
+<div class="leg" id="leg"></div><svg id="g" viewBox="0 0 920 360" role="img" aria-label="Grafik laba rugi kumulatif tiga skenario"></svg>
+<div id="tip">Arahkan kursor atau ketuk grafik untuk melihat angka per bulan.</div>
+<h2>Skenario pada bulan ke-12</h2><table id="t"></table>
+<script>
+const P=[["harga","Langganan (Rp/bulan)",99000,49000,199000,10000],["nilai","Nilai kampanye (Rp)",500000,100000,1500000,50000],
+["churn","Churn (%)",8,2,20,1],["cac","CAC (Rp)",300000,100000,800000,25000],["tetap","Biaya tetap (Rp)",9000000,5000000,20000000,500000]];
+const SC=[["Rendah",10,"#2a78d6"],["Dasar",20,"#eb6834"],["Tinggi",35,"#1baf7a"]];
+const $=id=>document.getElementById(id), rp=v=>(v<0?"−Rp":"Rp")+Math.abs(Math.round(v)).toLocaleString("id-ID");
+const jt=v=>(v/1e6).toLocaleString("id-ID",{maximumFractionDigits:1});
+$("ctl").innerHTML=P.map(p=>`<label>${p[1]}: <b id="v_${p[0]}"></b><input type="range" id="${p[0]}" value="${p[2]}" min="${p[3]}" max="${p[4]}" step="${p[5]}"></label>`).join("");
+$("leg").innerHTML=SC.map(s=>`<span><i style="background:${s[2]}"></i>${s[0]} (${s[1]} baru/bulan)</span>`).join("");
+let D=[];
+function draw(){
+ const v={};P.forEach(p=>{v[p[0]]=+$(p[0]).value;$("v_"+p[0]).textContent=v[p[0]].toLocaleString("id-ID")});
+ const ch=v.churn/100, m=v.harga+0.1*v.nilai-39000;
+ $("kpi").innerHTML=[[rp(m),"Kontribusi per bulan"],[m>0?Math.ceil(v.tetap/m):"—","BEP operasional (UMKM)"],[(m/ch/v.cac).toFixed(2),"CLV/CAC"],[m>0?(v.cac/m).toFixed(2):"—","Payback (bulan)"]].map(k=>`<div class="card"><b>${k[0]}</b><span>${k[1]}</span></div>`).join("");
+ D=SC.map(s=>{let k=0;return Array.from({length:12},(_,i)=>{const a=s[1]*(1-(1-ch)**(i+1))/ch,l=a*m-v.tetap-s[1]*v.cac;k+=l;return{a,l,k}})});
+ const all=D.flat().map(d=>d.k/1e6),lo=Math.min(0,...all),hi=Math.max(0,...all),r=(hi-lo)||1;
+ const X=i=>60+i*72,Y=y=>320-(y-lo)/r*300;
+ let h="";for(let t=0;t<=4;t++){const y=lo+r*t/4;h+=`<line x1="60" x2="852" y1="${Y(y)}" y2="${Y(y)}" stroke="#e4e4e0"/><text x="52" y="${Y(y)+4}" text-anchor="end">${Math.round(y)}</text>`}
+ h+=`<line x1="60" x2="852" y1="${Y(0)}" y2="${Y(0)}" stroke="#8a8a85"/>`;
+ for(let i=0;i<12;i++)h+=`<text x="${X(i)}" y="345" text-anchor="middle">B${i+1}</text>`;
+ D.forEach((d,j)=>{h+=`<polyline fill="none" stroke="${SC[j][2]}" stroke-width="2" points="${d.map((p,i)=>X(i)+","+Y(p.k/1e6)).join(" ")}"/>`;h+=`<text x="860" y="${Y(d[11].k/1e6)+4}">${SC[j][0]}</text>`});
+ h+=`<line id="x" y1="20" y2="320" stroke="#8a8a85" stroke-dasharray="3" visibility="hidden"/>`;
+ $("g").innerHTML=h;
+ $("t").innerHTML="<tr><th>Skenario</th><th>UMKM aktif</th><th>Laba bulanan</th><th>Kumulatif</th><th>Utilisasi</th></tr>"+D.map((d,j)=>`<tr><td>${SC[j][0]}</td><td>${Math.round(d[11].a)}</td><td>${rp(d[11].l)}</td><td>${rp(d[11].k)}</td><td>${Math.round(d[11].a/256*100)}%${d[11].a>256?" (melebihi kapasitas)":""}</td></tr>`).join("");
+}
+function hover(e){const b=$("g").getBoundingClientRect(),i=Math.max(0,Math.min(11,Math.round(((e.clientX-b.left)/b.width*920-60)/72)));
+ const l=$("x");l.setAttribute("x1",60+i*72);l.setAttribute("x2",60+i*72);l.setAttribute("visibility","visible");
+ $("tip").textContent=`Bulan ${i+1} — `+D.map((d,j)=>`${SC[j][0]}: ${jt(d[i].k)} juta`).join(" | ");}
+$("g").addEventListener("pointermove",hover);$("g").addEventListener("pointerdown",hover);
+P.forEach(p=>$(p[0]).addEventListener("input",draw));draw();
+</script></body></html>

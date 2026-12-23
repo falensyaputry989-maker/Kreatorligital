@@ -1,0 +1,11 @@
+parameter,nilai
+harga_langganan,99000
+komisi,0.1
+nilai_kampanye,500000
+kampanye_per_bulan,1
+biaya_variabel,39000
+biaya_tetap,9000000
+churn,0.08
+cac,300000
+jam_layanan_per_umkm,1
+kapasitas_jam,256
